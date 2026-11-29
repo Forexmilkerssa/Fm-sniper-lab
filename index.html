@@ -1428,6 +1428,14 @@ if (!fmAuthed()) document.documentElement.classList.add("lp");
     .milker-title{font-size:22px}
     .milker-drop{min-height:300px}
   }
+
+  /* ===== Deriv synthetics desk ===== */
+  .synth-pick label{display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;text-transform:none;letter-spacing:0;font-size:10.5px;color:var(--accPale)}
+  .synth-pick input{width:auto;margin:0;accent-color:var(--acc)}
+  #view-synth .msgrid{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+  #view-synth .ea-glow{margin-top:0}
+  .synth-strip{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid rgba(255,255,255,.07);padding:8px 0;font-size:11.5px}
+  .synth-strip:first-child{border-top:0}
 </style>
 
 <div id="app" class="wrap locked">
@@ -1442,6 +1450,7 @@ if (!fmAuthed()) document.documentElement.classList.add("lp");
     <button data-t="scanner">📷 Chart Scanner</button>
     <button data-t="news">🗞 NFP · CPI · PPI</button>
     <button data-t="ea">🤖 EA Signals</button>
+    <button data-t="synth">🧬 Synthetics</button>
     <button data-t="multi">🧠 Consensus</button>
     <button data-t="flux">🌊 FLUX</button>
     <button data-t="alerts">🔔 Alerts &amp; Risk</button>
@@ -1667,6 +1676,53 @@ if (!fmAuthed()) document.documentElement.classList.add("lp");
         <span class="chip grey">released</span>
       </div>
       <div id="eaHistory" style="margin-top:8px"></div>
+    </div>
+  </div>
+
+  <div id="view-synth" class="hidden">
+    <div class="panel" style="border-color:rgba(var(--accRGB),.55);background:linear-gradient(180deg,rgba(24,8,12,.95),rgba(10,10,14,.98));padding:14px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+        <div>
+          <div class="muted" style="font-size:10px;letter-spacing:.18em">DERIV SYNTHETIC DESK</div>
+          <div style="font-size:26px;font-weight:900;color:#fff;letter-spacing:.02em">🧬 Synthetic Looming</div>
+          <div class="muted" style="font-size:12px;max-width:640px">The same 25-strategy engine, retuned for 24/7 synthetic indices. Every card carries entry, stop and target read from live Deriv candles.</div>
+        </div>
+        <div style="text-align:right">
+          <div class="muted" style="font-size:9.5px;letter-spacing:.18em">NEXT SCAN</div>
+          <div id="synthCount" style="font-size:30px;font-weight:800;color:#ffd34d;letter-spacing:.04em">--:--</div>
+          <div id="synthFeed" class="muted" style="font-size:10.5px">feed idle</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center">
+        <button class="btn" onclick="fmSynthScan(true)">⚡ Scan synthetics</button>
+        <button class="btn sec" onclick="fmSynthToggleAuto()">⏱ Auto <span id="synthAutoState">off</span></button>
+        <label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-size:11px;text-transform:none;letter-spacing:0;color:#8b949e">Min score
+          <input id="synthMin" type="number" min="0" max="100" value="55" style="width:74px;margin:0">
+        </label>
+        <span id="synthStatus" class="muted" style="font-size:11px"></span>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <div><div class="eyebrow">Instruments</div><b style="font-size:13px">Deriv synthetics</b></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn ghost sm" onclick="fmSynthPick('default')">Volatility 10–100</button>
+          <button class="btn ghost sm" onclick="fmSynthPick('all')">All</button>
+          <button class="btn ghost sm" onclick="fmSynthPick('none')">Clear</button>
+        </div>
+      </div>
+      <div id="synthPick" class="chips synth-pick" style="margin-top:9px"></div>
+      <div class="muted" style="font-size:10.5px;margin-top:6px">Volatility indices are the cleanest read for the 25 strategies. Boom/Crash and Step get their own spike and step adjustments.</div>
+    </div>
+
+    <div id="synthOut" style="margin-top:10px"></div>
+    <div id="synthVotes" style="margin-top:10px"></div>
+
+    <div class="panel" style="margin-top:12px">
+      <div class="eyebrow">Synthetic adaptations</div>
+      <b style="font-size:13.5px">What was added to help the 25 strategies</b>
+      <div id="synthHelp" class="muted" style="font-size:11.5px;margin-top:6px"></div>
     </div>
   </div>
 
@@ -2055,7 +2111,7 @@ let inst = "Gold", bars = [];
 /* ---- the single page router: bottom tabs, Tools sheet and voice all call this ---- */
 function fmShowView(t){
   document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x.dataset.t === t));
-  ["scanner","news","ea","god","multi","flux","alerts","lab"].forEach(k => {
+  ["scanner","news","ea","synth","god","multi","flux","alerts","lab"].forEach(k => {
     const v = document.getElementById("view-"+k);
     if (v) v.classList.toggle("hidden", k !== t);
   });
@@ -2066,6 +2122,7 @@ function fmShowView(t){
   try { if (t === "god" && window.fmOnDesk) window.fmOnDesk(); } catch(e){}
   try { if (t === "alerts" && window.megaAlertPanel) window.megaAlertPanel("megaAlertHost"); } catch(e){}
   try { if (t === "ea" && window.renderEA) window.renderEA(); } catch(e){}
+  try { if (t === "synth" && window.fmSynthOnTab) window.fmSynthOnTab(); } catch(e){}
   try { if (t === "lab" && window.fmOnLab) window.fmOnLab(); } catch(e){}
 }
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => fmShowView(b.dataset.t));
@@ -4612,6 +4669,25 @@ function msSessionQuality() {
   return 0.25;                                       // late NY / dead zone
 }
 
+/* ---------- synthetic-index helpers (Deriv 24/7 markets) ---------- */
+/* A synthetic index has no Asia/London/NY session, so the session-bound rules use
+   the last N bars as their range instead of a clock window. */
+function synthRangeN(b, n) {
+  const sel = b.slice(-Math.max(2, n | 0));
+  if (!sel.length) return null;
+  const high = Math.max.apply(null, sel.map(x => x.h));
+  const low = Math.min.apply(null, sel.map(x => x.l));
+  return { high, low, size: high - low };
+}
+/* Round-number magnets scale with the index price and its ATR, not with gold dollars. */
+function synthRoundStep(px, a) {
+  const base = Math.max(Math.abs(px) * 0.005, Math.abs(a || 0) * 2.5, 0.0001);
+  const p = Math.pow(10, Math.floor(Math.log10(base)));
+  const m = base / p;
+  const nice = m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10;
+  return nice * p;
+}
+
 /* ------------------------------ strategies ------------------------------ */
 const MS_S = {};
 function msDef(id, name, inst, style, tfs, sessions, wr, rr, note, fn) {
@@ -4634,7 +4710,7 @@ function rsiDivergence(b, dir) {
 msDef("A", "London Breakout Trap", "Gold", "scalp", ["M5", "M15"], ["london_open"], "60-68%", "1:2",
   "Asian range (00:00-06:00 UTC) is swept at London open; enter the reversal candle that closes back inside the range.", ctx => {
   const b = ctx.M5; if (!b || b.length < 100) return null;
-  const ar = asianRange(b); if (!ar) return null;
+  const ar = ctx.synth ? synthRangeN(b, 72) : asianRange(b); if (!ar) return null;
   const a = atrA(b)[b.length - 1];
   if (!(a > 0) || ar.size < a * 0.3 || ar.size > a * 2.5) return null;
   const cur = b[b.length - 1], prev = b[b.length - 2], e21 = emaA(b, 21)[b.length - 1];
@@ -4681,30 +4757,32 @@ msDef("C", "News Spike Fade", "Gold", "scalp", ["M1", "M5"], ["ny_open", "london
   const cur = b[b.length - 1];
   if (sdir === "up") {
     const tp = spike.o + (spike.c - spike.o) * 0.5;
-    return mk("SELL", cur.c, spike.h + a * 0.3, tp, "M1", ["News spike up", "Momentum stall confirmed", "50% retrace target"], "News spike fade sell");
+    return mk("SELL", cur.c, spike.h + a * 0.3, tp, "M1", [ctx.synth ? "Impulse up" : "News spike up", "Momentum stall confirmed", "50% retrace target"], ctx.synth ? "Impulse fade sell" : "News spike fade sell");
   }
   const tp = spike.o - (spike.o - spike.c) * 0.5;
-  return mk("BUY", cur.c, spike.l - a * 0.3, tp, "M1", ["News spike down", "Momentum stall confirmed", "50% retrace target"], "News spike fade buy");
+  return mk("BUY", cur.c, spike.l - a * 0.3, tp, "M1", [ctx.synth ? "Impulse down" : "News spike down", "Momentum stall confirmed", "50% retrace target"], ctx.synth ? "Impulse fade buy" : "News spike fade buy");
 });
 
 msDef("D", "DXY Divergence", "Gold", "day", ["M15", "H1"], ["london_ny_overlap"], "62-70%", "1:2",
   "Gold vs the dollar index: when DXY falls but gold refuses to, or diverges with RSI, enter the catch-up move.", ctx => {
   const b = ctx.M15; if (!b || b.length < 60) return null;
-  const dxy = ctx.ext && ctx.ext.dxy; if (!dxy || dxy.length < 30) return null;
+  /* gold reads DXY; a synthetic index reads its reference index (R_100 by default) */
+  const dxy = ctx.synth ? (ctx.ext && ctx.ext.ref) : (ctx.ext && ctx.ext.dxy);
+  if (!dxy || dxy.length < 30) return null;
   const a = atrA(b)[b.length - 1], cur = b[b.length - 1];
   const gCh = cur.c - b[b.length - 16].c;
   const dxCh = dxy[dxy.length - 1].c - dxy[dxy.length - 16].c;
   const dxPct = dxCh / dxy[dxy.length - 16].c * 100;
   if (dxPct < -0.05 && gCh >= -a * 0.3) {
     const div = rsiDivergence(b, "BUY");
-    const conf = ["DXY falling", div ? "Bullish RSI divergence" : "Gold holding up", "Inverse correlation"];
+    const conf = [ctx.synth ? "Reference index falling" : "DXY falling", div ? "Bullish RSI divergence" : (ctx.synth ? "Index holding up" : "Gold holding up"), "Inverse correlation"];
     if (conf.length < 2) return null;
-    return mk("BUY", cur.c, cur.c - a * 2, cur.c + a * 4, "M15", conf, "DXY divergence buy - dollar weak, gold primed");
+    return mk("BUY", cur.c, cur.c - a * 2, cur.c + a * 4, "M15", conf, ctx.synth ? "Reference divergence buy - ref weak, index primed" : "DXY divergence buy - dollar weak, gold primed");
   }
   if (dxPct > 0.05 && gCh <= a * 0.3) {
     const div = rsiDivergence(b, "SELL");
-    const conf = ["DXY rising", div ? "Bearish RSI divergence" : "Gold capped", "Inverse correlation"];
-    return mk("SELL", cur.c, cur.c + a * 2, cur.c - a * 4, "M15", conf, "DXY divergence sell - dollar strong, gold weak");
+    const conf = [ctx.synth ? "Reference index rising" : "DXY rising", div ? "Bearish RSI divergence" : (ctx.synth ? "Index capped" : "Gold capped"), "Inverse correlation"];
+    return mk("SELL", cur.c, cur.c + a * 2, cur.c - a * 4, "M15", conf, ctx.synth ? "Reference divergence sell - ref strong, index weak" : "DXY divergence sell - dollar strong, gold weak");
   }
   return null;
 });
@@ -4713,16 +4791,24 @@ msDef("E", "Session Transition", "Gold", "day", ["M15", "H1"], ["ny_open"], "58-
   "Measure London's move; when NY pulls back to VWAP, continue in London's direction with a 75% session-move target.", ctx => {
   const b = ctx.M15; if (!b || b.length < 60) return null;
   const a = atrA(b)[b.length - 1], vw = vwapA(b), cur = b[b.length - 1], i = b.length - 1;
-  const day = new Date(cur.t).toISOString().slice(0, 10);
-  const lon = b.filter(x => { const d = new Date(x.t); return d.toISOString().slice(0, 10) === day && d.getUTCHours() >= 7 && d.getUTCHours() < 12; });
-  if (lon.length < 5) return null;
+  let lon;
+  if (ctx.synth) {
+    /* 24/7 index: the previous 6-hour block plays the role of the London leg */
+    lon = b.slice(-48, -24);
+    if (lon.length < 5) return null;
+  } else {
+    const day = new Date(cur.t).toISOString().slice(0, 10);
+    lon = b.filter(x => { const d = new Date(x.t); return d.toISOString().slice(0, 10) === day && d.getUTCHours() >= 7 && d.getUTCHours() < 12; });
+    if (lon.length < 5) return null;
+  }
   const open = lon[0].o, close = lon[lon.length - 1].c, move = Math.abs(close - open);
   if (move < a) return null;
   if (Math.abs(cur.c - vw[i]) > a * 0.5) return null;
+  const leg = ctx.synth ? "Prior block" : "London";
   if (close > open && cur.c > vw[i])
-    return mk("BUY", cur.c, vw[i] - a * 0.5, cur.c + move * 0.75, "M15", ["London bullish", "Pullback to VWAP", "NY continuation"], "Session transition - London bull, NY continuation");
+    return mk("BUY", cur.c, vw[i] - a * 0.5, cur.c + move * 0.75, "M15", [leg + " bullish", "Pullback to VWAP", ctx.synth ? "Continuation" : "NY continuation"], ctx.synth ? "Block transition - prior leg bull, continuation long" : "Session transition - London bull, NY continuation");
   if (close < open && cur.c < vw[i])
-    return mk("SELL", cur.c, vw[i] + a * 0.5, cur.c - move * 0.75, "M15", ["London bearish", "Pullback to VWAP", "NY continuation"], "Session transition - London bear, NY continuation");
+    return mk("SELL", cur.c, vw[i] + a * 0.5, cur.c - move * 0.75, "M15", [leg + " bearish", "Pullback to VWAP", ctx.synth ? "Continuation" : "NY continuation"], ctx.synth ? "Block transition - prior leg bear, continuation short" : "Session transition - London bear, NY continuation");
   return null;
 });
 
@@ -4742,14 +4828,14 @@ msDef("G", "Weekly Institutional", "Gold", "swing", ["H4", "D1", "W1"], ["london
   "D1 RSI extreme within 1 ATR of a $50/$100 institutional level, confirmed by an H4 reversal candle. Wide stop, 5 ATR target.", ctx => {
   const d1 = ctx.D1, h4 = ctx.H4; if (!d1 || !h4 || d1.length < 30 || h4.length < 30) return null;
   const a = atrA(d1)[d1.length - 1], r = rsiA(d1, 14)[d1.length - 1], cur = h4[h4.length - 1];
-  const rl = nearestRound(d1[d1.length - 1].c, 50);
+  const rl = nearestRound(d1[d1.length - 1].c, ctx.synth ? synthRoundStep(d1[d1.length - 1].c, a) : 50);
   if (Math.abs(d1[d1.length - 1].c - rl) > a) return null;
   const body = Math.abs(cur.c - cur.o), range = cur.h - cur.l;
   if (!(range > 0) || body / range < 0.6) return null;
   if (r < 30 && cur.c > cur.o)
-    return mk("BUY", cur.c, cur.l - a * 0.5, cur.c + a * 5, "H4", ["Near $" + rl.toFixed(0) + " level", "D1 RSI oversold " + r.toFixed(0), "H4 bullish reversal"], "Weekly institutional buy at a round level");
+    return mk("BUY", cur.c, cur.l - a * 0.5, cur.c + a * 5, "H4", ["Near " + (ctx.synth ? "" : "$") + rl.toFixed(0) + " level", "D1 RSI oversold " + r.toFixed(0), "H4 bullish reversal"], "Weekly institutional buy at a round level");
   if (r > 70 && cur.c < cur.o)
-    return mk("SELL", cur.c, cur.h + a * 0.5, cur.c - a * 5, "H4", ["Near $" + rl.toFixed(0) + " level", "D1 RSI overbought " + r.toFixed(0), "H4 bearish reversal"], "Weekly institutional sell at a round level");
+    return mk("SELL", cur.c, cur.h + a * 0.5, cur.c - a * 5, "H4", ["Near " + (ctx.synth ? "" : "$") + rl.toFixed(0) + " level", "D1 RSI overbought " + r.toFixed(0), "H4 bearish reversal"], "Weekly institutional sell at a round level");
   return null;
 });
 
@@ -4773,7 +4859,7 @@ msDef("H", "Fibonacci Cluster", "Gold", "swing", ["H4", "D1"], ["london", "ny"],
 msDef("I", "ORB (Opening Range)", "NAS100", "scalp", ["M5", "M15"], ["ny_open"], "58-70%", "1:2",
   "First 30 minutes of NY (13:30-14:00 UTC) sets the range; break it with 1.5x volume and the correct VWAP side.", ctx => {
   const b = ctx.M5; if (!b || b.length < 100) return null;
-  const r = orbRange(b); if (!r) return null;
+  const r = ctx.synth ? synthRangeN(b, 6) : orbRange(b); if (!r) return null;
   const a = atrA(b)[b.length - 1], cur = b[b.length - 1], i = b.length - 1;
   const vs = volA(b, 20), vRatio = vs[i] ? (cur.v / vs[i]) : 1;
   const vw = vwapA(b);
@@ -4896,7 +4982,7 @@ msDef("Q", "Round Number Bounce", "US30", "scalp", ["M5", "M15"], ["ny_open", "l
   "Dow reacts at every 50/100/500/1000 point. Bounce off the level, or break it and trade the retest.", ctx => {
   const b = ctx.M15; if (!b || b.length < 60) return null;
   const cur = b[b.length - 1], a = atrA(b)[b.length - 1];
-  const step = Math.abs(cur.c) > 40000 ? 500 : 100;
+  const step = ctx.synth ? synthRoundStep(cur.c, a) : (Math.abs(cur.c) > 40000 ? 500 : 100);
   const lvl = nearestRound(cur.c, step);
   if (Math.abs(cur.c - lvl) > a * 0.6) return null;
   const body = Math.abs(cur.c - cur.o), range = cur.h - cur.l;
@@ -4911,7 +4997,7 @@ msDef("Q", "Round Number Bounce", "US30", "scalp", ["M5", "M15"], ["ny_open", "l
 msDef("R", "ICT Silver Bullet", "US30", "day", ["M5", "M15"], ["silver_bullet_1", "silver_bullet_2"], "55-65%", "1:3",
   "Only inside the 15:00-16:00 or 19:00-20:00 UTC windows: take the BOS and enter at the FVG left behind.", ctx => {
   const h = new Date().getUTCHours();
-  const inWin = (h === 15) || (h === 19);
+  const inWin = ctx.synth ? true : ((h === 15) || (h === 19));
   if (!inWin) return null;
   const b = ctx.M5; if (!b || b.length < 60) return null;
   const a = atrA(b)[b.length - 1], cur = b[b.length - 1];
@@ -4919,9 +5005,9 @@ msDef("R", "ICT Silver Bullet", "US30", "day", ["M5", "M15"], ["silver_bullet_1"
   const s = swings(b, 3);
   const hh = s.H.length ? s.H[s.H.length - 1].p : null, ll = s.L.length ? s.L[s.L.length - 1].p : null;
   if (g.dir === "bull" && hh && cur.c > hh)
-    return mk("BUY", cur.c, g.low - a * 0.5, cur.c + a * 3, "M5", ["Silver Bullet window", "Bullish BOS", "FVG entry"], "ICT Silver Bullet long");
+    return mk("BUY", cur.c, g.low - a * 0.5, cur.c + a * 3, "M5", [ctx.synth ? "24/7 window" : "Silver Bullet window", "Bullish BOS", "FVG entry"], "ICT Silver Bullet long");
   if (g.dir === "bear" && ll && cur.c < ll)
-    return mk("SELL", cur.c, g.high + a * 0.5, cur.c - a * 3, "M5", ["Silver Bullet window", "Bearish BOS", "FVG entry"], "ICT Silver Bullet short");
+    return mk("SELL", cur.c, g.high + a * 0.5, cur.c - a * 3, "M5", [ctx.synth ? "24/7 window" : "Silver Bullet window", "Bearish BOS", "FVG entry"], "ICT Silver Bullet short");
   return null;
 });
 
@@ -4945,15 +5031,15 @@ msDef("T", "BTC Round Number Bounce", "BTC", "scalp", ["M5"], [], "60-70%", "1:3
   "BTC magnetises to $1k/$5k/$10k levels. Buy the bounce when RSI is not stretched, stop behind the level.", ctx => {
   const b = ctx.M5; if (!b || b.length < 60) return null;
   const cur = b[b.length - 1], a = atrA(b)[b.length - 1];
-  const lvl = nearestRound(cur.c, 1000);
-  if (Math.abs(cur.c - lvl) > a * 0.5 && Math.abs(cur.c - lvl) > 300) return null;
+  const lvl = nearestRound(cur.c, ctx.synth ? synthRoundStep(cur.c, a) : 1000);
+  if (ctx.synth ? Math.abs(cur.c - lvl) > a * 1.2 : (Math.abs(cur.c - lvl) > a * 0.5 && Math.abs(cur.c - lvl) > 300)) return null;
   const r = rsiA(b, 14)[b.length - 1];
   const body = Math.abs(cur.c - cur.o), range = cur.h - cur.l;
   if (!(range > 0) || body / range < 0.4) return null;
   if (cur.c > cur.o && cur.l < lvl && r > 40)
-    return mk("BUY", cur.c, lvl - a * 1.2, cur.c + a * 3, "M5", ["BTC level " + lvl, "Bounce candle", "RSI " + r.toFixed(0)], "BTC round number bounce long");
+    return mk("BUY", cur.c, lvl - a * 1.2, cur.c + a * 3, "M5", [(ctx.synth ? "Index level " : "BTC level ") + lvl, "Bounce candle", "RSI " + r.toFixed(0)], ctx.synth ? "Round number bounce long" : "BTC round number bounce long");
   if (cur.c < cur.o && cur.h > lvl && r < 60)
-    return mk("SELL", cur.c, lvl + a * 1.2, cur.c - a * 3, "M5", ["BTC level " + lvl, "Rejection candle", "RSI " + r.toFixed(0)], "BTC round number bounce short");
+    return mk("SELL", cur.c, lvl + a * 1.2, cur.c - a * 3, "M5", [(ctx.synth ? "Index level " : "BTC level ") + lvl, "Rejection candle", "RSI " + r.toFixed(0)], ctx.synth ? "Round number bounce short" : "BTC round number bounce short");
   return null;
 });
 
@@ -5061,7 +5147,7 @@ function msScore(sig, ctx, meta) {
     orderBlocks(b, a).slice(-6).forEach(o => { dmin = Math.min(dmin, Math.abs(sig.entry - (o.low + o.high) / 2)); });
     fvgs(b, 30).forEach(g => { dmin = Math.min(dmin, Math.abs(sig.entry - (g.low + g.high) / 2)); });
     levelCluster(b, a * 0.5).slice(0, 6).forEach(l => { dmin = Math.min(dmin, Math.abs(sig.entry - l.p)); });
-    dmin = Math.min(dmin, Math.abs(sig.entry - nearestRound(sig.entry, MS_U[meta.inst].round)));
+    dmin = Math.min(dmin, Math.abs(sig.entry - nearestRound(sig.entry, ctx.synth ? synthRoundStep(sig.entry, a) : MS_U[meta.inst].round)));
     f.structure = a && isFinite(dmin) ? clamp01(1 - dmin / (a * 1.5)) : 0.3;
   } catch (e) { f.structure = 0.3; }
 
@@ -5085,8 +5171,8 @@ function msScore(sig, ctx, meta) {
     f.momentum = clamp01(m);
   } catch (e) { f.momentum = 0.3; }
 
-  // 5. session quality (+ strategy window)
-  f.session = clamp01(msSessionQuality() * (msSessionOK(meta.sessions) ? 1 : 0.55));
+  // 5. session quality (+ strategy window) — synthetic indices trade 24/7, so no session edge
+  f.session = ctx.synth ? 0.75 : clamp01(msSessionQuality() * (msSessionOK(meta.sessions) ? 1 : 0.55));
 
   // 6. volatility regime — ATR vs its own 20-bar mean
   try {
@@ -5868,7 +5954,9 @@ function msLeanRead(spec, ctx) {
       return { v: 0, why: "timeframes split" };
     }
     case "round": {
-      const step = MS_U[spec.inst || "Gold"] ? MS_U[spec.inst].round : nearestRound(Math.abs(c) > 40000 ? 500 : 100, 1);
+      const step = (ctx.synth && typeof synthRoundStep === "function")
+        ? synthRoundStep(c, a)
+        : (MS_U[spec.inst || "Gold"] ? MS_U[spec.inst].round : nearestRound(Math.abs(c) > 40000 ? 500 : 100, 1));
       const lvl = nearestRound(c, step || 100);
       const d = c - lvl;
       if (Math.abs(d) > (a || 1) * 0.75) return { v: 0, why: "far from " + lvl };
@@ -5881,6 +5969,13 @@ function msLeanRead(spec, ctx) {
       return g.dir === "bull" ? { v: 1, why: "last displacement FVG is bullish" } : { v: -1, why: "last displacement FVG is bearish" };
     }
     case "session": {
+      if (ctx.synth) {
+        const sel = b.slice(-48, -24);
+        if (sel.length < 4) return { v: 0, why: "prior block still forming" };
+        const o = sel[0].o, cl = sel[sel.length - 1].c;
+        if (Math.abs(cl - o) < (a || 1) * 0.4) return { v: 0, why: "prior block flat" };
+        return cl > o ? { v: 1, why: "prior 6h block closed up" } : { v: -1, why: "prior 6h block closed down" };
+      }
       const day = new Date(b[i].t).toISOString().slice(0, 10);
       const sel = b.filter(x => new Date(x.t).toISOString().slice(0, 10) === day && new Date(x.t).getUTCHours() < 12);
       if (sel.length < 4) return { v: 0, why: "session still forming" };
@@ -5905,10 +6000,11 @@ function msLeanRead(spec, ctx) {
     }
     case "dxy": {
       const dxy = ctx.ext && ctx.ext.dxy;
-      if (!dxy || dxy.length < 20) return { v: 0, why: "DXY feed unavailable" };
+      if (!dxy || dxy.length < 20) return { v: 0, why: "reference feed unavailable" };
       const ch = (dxy[dxy.length - 1].c - dxy[dxy.length - 16].c) / dxy[dxy.length - 16].c * 100;
-      if (Math.abs(ch) < 0.05) return { v: 0, why: "dollar flat" };
-      return ch < 0 ? { v: 1, why: "DXY falling " + ch.toFixed(2) + "%" } : { v: -1, why: "DXY rising " + ch.toFixed(2) + "%" };
+      const label = ctx.synth ? "reference index" : "DXY";
+      if (Math.abs(ch) < 0.05) return { v: 0, why: label + " flat" };
+      return ch < 0 ? { v: 1, why: label + " falling " + ch.toFixed(2) + "%" } : { v: -1, why: label + " rising " + ch.toFixed(2) + "%" };
     }
   }
   return { v: 0, why: "no read" };
@@ -12210,6 +12306,635 @@ window.NL = {
     if (ev) return ev;
     if (newsSignalToday()) return null;
     return window.fmSessionPick();
+  };
+})();
+</script>
+
+<script id="fmSynthJs">
+/* ===== FM SYNTHETIC DESK · Deriv indices through the 25-strategy engine =====
+   Data: Deriv public tick stream (candles) with a modelled fallback so the desk
+   still works when the socket is blocked. Analysis: all 25 strategies A–Y run
+   on the synthetic multi-timeframe bundle, then synthetic-only guards adjust
+   the score and normalise entry / stop / target. */
+(function(){
+  "use strict";
+  if (window.fmSynthReady) return;
+  window.fmSynthReady = true;
+
+  var SYMS = [
+    { k:"R_10",     n:"Volatility 10",        dp:3, kind:"vol",   vol:10,  atrPct:0.006, base:6500  },
+    { k:"R_25",     n:"Volatility 25",        dp:3, kind:"vol",   vol:25,  atrPct:0.012, base:2800  },
+    { k:"R_50",     n:"Volatility 50",        dp:3, kind:"vol",   vol:50,  atrPct:0.022, base:250   },
+    { k:"R_75",     n:"Volatility 75",        dp:3, kind:"vol",   vol:75,  atrPct:0.032, base:120000},
+    { k:"R_100",    n:"Volatility 100",       dp:3, kind:"vol",   vol:100, atrPct:0.042, base:1500  },
+    { k:"1HZ10V",   n:"Volatility 10 (1s)",   dp:3, kind:"vol",   vol:10,  atrPct:0.006, base:9000  },
+    { k:"1HZ25V",   n:"Volatility 25 (1s)",   dp:3, kind:"vol",   vol:25,  atrPct:0.012, base:5200  },
+    { k:"1HZ50V",   n:"Volatility 50 (1s)",   dp:3, kind:"vol",   vol:50,  atrPct:0.022, base:3300  },
+    { k:"1HZ75V",   n:"Volatility 75 (1s)",   dp:3, kind:"vol",   vol:75,  atrPct:0.032, base:6100  },
+    { k:"1HZ100V",  n:"Volatility 100 (1s)",  dp:3, kind:"vol",   vol:100, atrPct:0.042, base:1700  },
+    { k:"BOOM500",  n:"Boom 500",             dp:2, kind:"boom",  vol:50,  atrPct:0.020, base:10000 },
+    { k:"BOOM1000", n:"Boom 1000",            dp:2, kind:"boom",  vol:80,  atrPct:0.028, base:12000 },
+    { k:"CRASH500", n:"Crash 500",            dp:2, kind:"crash", vol:50,  atrPct:0.020, base:9000  },
+    { k:"CRASH1000",n:"Crash 1000",           dp:2, kind:"crash", vol:80,  atrPct:0.028, base:11000 },
+    { k:"STPRNG",   n:"Step Index",           dp:1, kind:"step",  vol:30,  atrPct:0.010, base:9000  }
+  ];
+  var SYM = {};
+  SYMS.forEach(function(s){ SYM[s.k] = s; });
+  var DEFAULT = ["R_10","R_25","R_50","R_75","R_100"];
+  /* display names only: the strategy IDs and logic stay the original 25 */
+  var SYNTH_NAME = {
+    A: "Range Breakout Trap",
+    C: "Impulse Fade",
+    D: "Reference Divergence",
+    E: "Block Transition",
+    I: "Opening Range Break",
+    R: "ICT FVG Continuation",
+    T: "Round Number Bounce",
+    U: "EMA Trend Following",
+    V: "Momentum Breakout"
+  };
+  var GRAN = { M1:60, M5:300, M15:900, M30:1800, H1:3600, D1:86400 };
+  var COUNT = { M1:300, M5:420, M15:420, M30:300, H1:520, D1:1800 };
+  var TFS = ["M1","M5","M15","M30","H1","D1"];
+  var CACHE = {}, TTL = 120000;
+  var busy = false, auto = false, nextScan = 0, ticker = null, lastRows = [];
+  var feedDead = 0, scanId = 0;
+
+  function delay(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+  function esc(x){ return String(x == null ? "" : x).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
+  function timeNow(){
+    try { return new Date().toLocaleTimeString("en-ZA", { timeZone:"Africa/Johannesburg", hour:"2-digit", minute:"2-digit" }) + " SAST"; }
+    catch(e){ return new Date().toLocaleTimeString(); }
+  }
+  function fmt(sym, v){
+    var p = SYM[sym] || { dp:3 };
+    if (v == null || !isFinite(v)) return "—";
+    try { return Number(v).toLocaleString(undefined, { minimumFractionDigits:p.dp, maximumFractionDigits:p.dp }); }
+    catch(e){ return Number(v).toFixed(p.dp); }
+  }
+  function durationFor(tf){
+    return ({ M1:"3–8 min", M5:"10–25 min", M15:"30–60 min", M30:"1–2 h", H1:"2–6 h", H4:"8–24 h", D1:"1–3 days", W1:"1–2 weeks" })[tf] || "intraday";
+  }
+
+  /* ---------------- Deriv WebSocket ---------------- */
+  var sock = null, sockP = null, rid = 0, waits = {};
+  function wsConnect(){
+    if (sock && sock.readyState === 1) return Promise.resolve(sock);
+    if (sockP) return sockP;
+    sockP = new Promise(function(res, rej){
+      var done = false;
+      var to = setTimeout(function(){ if (!done){ done = true; rej(new Error("Deriv socket timeout")); } }, 12000);
+      try {
+        var s = new WebSocket("wss://ws.derivws.com/websockets/v3?app_id=1089");
+        s.onopen = function(){ if (done) return; done = true; clearTimeout(to); sock = s; res(s); };
+        s.onerror = function(){ if (done) return; done = true; clearTimeout(to); rej(new Error("Deriv socket blocked")); };
+        s.onclose = function(){
+          sock = null; sockP = null;
+          Object.keys(waits).forEach(function(k){ try { waits[k].rej(new Error("Deriv socket closed")); } catch(e){} });
+          waits = {};
+        };
+        s.onmessage = function(ev){
+          var m; try { m = JSON.parse(ev.data); } catch(e){ return; }
+          var w = waits[m.req_id]; if (!w) return;
+          delete waits[m.req_id];
+          if (m.error) w.rej(new Error(m.error.message || "Deriv error"));
+          else w.res(m);
+        };
+      } catch(e){ if (!done){ done = true; clearTimeout(to); rej(e); } }
+    });
+    sockP.catch(function(){ sockP = null; });
+    return sockP;
+  }
+  function wsReq(payload){
+    return wsConnect().then(function(s){
+      return new Promise(function(res, rej){
+        var id = ++rid;
+        waits[id] = { res:res, rej:rej };
+        payload.req_id = id;
+        try { s.send(JSON.stringify(payload)); }
+        catch(e){ delete waits[id]; rej(e); return; }
+        setTimeout(function(){ if (waits[id]){ delete waits[id]; rej(new Error("Deriv request timeout")); } }, 18000);
+      });
+    });
+  }
+  function derivBars(sym, tf){
+    return wsReq({ ticks_history:sym, end:"latest", count:COUNT[tf], style:"candles", granularity:GRAN[tf] }).then(function(m){
+      var a = m.candles || [];
+      if (a.length < 30) throw new Error("thin candles for " + sym);
+      return a.map(function(c){
+        var o = +c.open, h = +c.high, l = +c.low, cl = +c.close;
+        return { t:c.epoch * 1000, o:o, h:h, l:l, c:cl, v:Math.max(1, (h - l) * 1000) };
+      });
+    });
+  }
+
+  /* ---------------- modelled fallback (clearly marked SIM) ---------------- */
+  function seedOf(str){
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function rng(seed){
+    var s = seed >>> 0;
+    return function(){
+      s = (s + 0x6D2B79F5) >>> 0;
+      var t = s;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function fallbackBars(sym, tf){
+    var p = SYM[sym] || SYMS[0];
+    var step = GRAN[tf] * 1000, now = Date.now();
+    now -= now % step;
+    /* reseed once per bar so the modelled feed advances instead of repeating */
+    var r = rng(seedOf(sym + "|" + tf + "|" + Math.floor(now / step)));
+    var px = p.base || 1000, out = [];
+    /* per-bar volatility scales with the square root of the timeframe, anchored to the daily band */
+    var tfMin = Math.max(1, GRAN[tf] / 60);
+    var vol = (p.atrPct || 0.02) * Math.sqrt(tfMin / 1440) * 1.2;
+    var n = COUNT[tf];
+    for (var i = n - 1; i >= 0; i--){
+      var t = now - i * step;
+      var drift = (r() - 0.5) * vol * 0.25;
+      var ret = drift + (r() - 0.5) * vol * 2;
+      if (p.kind === "crash" && r() < 0.006) ret = -Math.abs(vol) * 3.2;
+      if (p.kind === "boom"  && r() < 0.006) ret =  Math.abs(vol) * 3.2;
+      var o = px;
+      var c = o * Math.exp(ret);
+      var wick = Math.abs(c - o) * (0.35 + r() * 0.9) + o * vol * 0.12;
+      var h = Math.max(o, c) + wick;
+      var l = Math.min(o, c) - wick;
+      out.push({ t:t, o:o, h:h, l:l, c:c, v:Math.max(1, (h - l) * 1000) });
+      px = c;
+    }
+    /* anchor the modelled series to the quoted base so every timeframe shows the same last price */
+    var last = out.length ? out[out.length - 1].c : 0;
+    var k = last > 0 ? (p.base || last) / last : 1;
+    if (isFinite(k) && k > 0 && Math.abs(k - 1) > 1e-9){
+      out.forEach(function(bar){
+        bar.o *= k; bar.h *= k; bar.l *= k; bar.c *= k;
+        bar.v = Math.max(1, (bar.h - bar.l) * 1000);
+      });
+    }
+    return out;
+  }
+  function getBars(sym, tf){
+    var key = sym + "|" + tf, hit = CACHE[key];
+    if (hit && Date.now() - hit.t < TTL) return Promise.resolve({ b:hit.b, sim:!!hit.sim });
+    /* if the socket is blocked, fail over once and use the modelled feed for the rest of the scan */
+    if (feedDead && Date.now() - feedDead < 60000) return Promise.resolve({ b:fallbackBars(sym, tf), sim:true });
+    return derivBars(sym, tf).then(function(b){
+      CACHE[key] = { t:Date.now(), b:b, sim:false };
+      return { b:b, sim:false };
+    }).catch(function(){
+      feedDead = Date.now();
+      var b = fallbackBars(sym, tf);
+      CACHE[key] = { t:Date.now(), b:b, sim:true };
+      return { b:b, sim:true };
+    });
+  }
+  function aggWeeks(d1){
+    var out = [], key = null, cur = null;
+    for (var i = 0; i < d1.length; i++){
+      var b = d1[i], d = new Date(b.t);
+      var k = d.getUTCFullYear() + "-W" + Math.floor((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 1)) / 604800000);
+      if (k !== key){
+        key = k; cur = { t:b.t, o:b.o, h:b.h, l:b.l, c:b.c, v:b.v || 0 }; out.push(cur);
+      } else {
+        cur.h = Math.max(cur.h, b.h); cur.l = Math.min(cur.l, b.l); cur.c = b.c; cur.v += b.v || 0;
+      }
+    }
+    return out;
+  }
+  async function buildBundle(sym){
+    var ctx = {}, sim = false;
+    for (var i = 0; i < TFS.length; i++){
+      var tf = TFS[i], got = await getBars(sym, tf);
+      ctx[tf] = got.b;
+      if (got.sim) sim = true;
+      await delay(40);
+    }
+    ctx.H4 = msAgg(ctx.H1, 4);
+    ctx.W1 = aggWeeks(ctx.D1);
+    ctx.synth = true;
+    ctx.sym = sym;
+    ctx.profile = SYM[sym];
+    ctx.sim = sim;
+    return { ctx:ctx, sim:sim };
+  }
+
+  /* ---------------- synthetic-only analysis helpers ---------------- */
+  function synthVarRatio(b, k){
+    k = k || 12;
+    if (!b || b.length < k * 2 + 2) return 1;
+    var r = [], start = b.length - k * 2;
+    for (var i = start + 1; i < b.length; i++){ if (b[i - 1].c > 0 && b[i].c > 0) r.push(Math.log(b[i].c / b[i - 1].c)); }
+    if (r.length < k) return 1;
+    var m = r.reduce(function(s, x){ return s + x; }, 0) / r.length;
+    var v1 = r.reduce(function(s, x){ return s + (x - m) * (x - m); }, 0) / r.length;
+    var rk = [];
+    for (var j = start; j + k < b.length; j += k){ if (b[j].c > 0) rk.push(Math.log(b[j + k].c / b[j].c)); }
+    if (rk.length < 2 || v1 <= 0) return 1;
+    var mk = rk.reduce(function(s, x){ return s + x; }, 0) / rk.length;
+    var vk = rk.reduce(function(s, x){ return s + (x - mk) * (x - mk); }, 0) / rk.length;
+    return vk / (k * v1);
+  }
+  function synthMomentum(b, n){
+    n = n || 10;
+    if (!b || b.length < n + 2) return 0;
+    var a = atrA(b)[b.length - 1] || 0;
+    if (!(a > 0)) return 0;
+    return Math.max(-3, Math.min(3, (b[b.length - 1].c - b[b.length - 1 - n].c) / (a * Math.sqrt(n))));
+  }
+  function synthTrendScore(ctx){
+    var tfs = ["M15","H1","H4","D1"], sum = 0, n = 0;
+    tfs.forEach(function(tf){
+      var b = ctx[tf];
+      if (!b || b.length < 55) return;
+      var i = b.length - 1, e21 = emaA(b, 21)[i], e50 = emaA(b, 50)[i];
+      if (!isFinite(e21) || !isFinite(e50)) return;
+      sum += e21 > e50 ? 1 : -1; n++;
+    });
+    return n ? sum / n : 0;
+  }
+  function synthPlan(sig, ctx){
+    var b = ctx[sig.tf] || ctx.M15;
+    if (!b || b.length < 20) return sig;
+    var i = b.length - 1, a = atrA(b)[i] || 0, px = b[i].c;
+    if (!(a > 0)) return sig;
+    var long = sig.dir === "BUY";
+    var entry = sig.entry;
+    if (!isFinite(entry) || Math.abs(entry - px) > a * 1.8) entry = px;
+    var risk = Math.abs(entry - sig.sl);
+    var minR = a * 0.55, maxR = a * 2.6;
+    if (!(risk >= minR)){ sig.sl = long ? entry - a * 1.15 : entry + a * 1.15; risk = Math.abs(entry - sig.sl); }
+    if (risk > maxR){ sig.sl = long ? entry - maxR : entry + maxR; risk = maxR; }
+    var tp = sig.tp;
+    var minTp = entry + (long ? 1 : -1) * Math.max(risk * 1.25, a * 1.25);
+    var maxTp = entry + (long ? 1 : -1) * Math.max(risk * 3.2, a * 3.2);
+    if (!isFinite(tp) || (long ? tp < minTp : tp > minTp)) tp = minTp;
+    if (long ? tp > maxTp : tp < maxTp) tp = maxTp;
+    sig.entry = entry;
+    sig.tp = tp;
+    sig.rr = Math.abs(tp - entry) / Math.max(1e-9, Math.abs(entry - sig.sl));
+    return sig;
+  }
+  function synthAdjust(sig, ctx, meta, sc){
+    var b = ctx[sig.tf] || ctx.M15;
+    var i = b.length - 1, a = atrA(b)[i] || 0, c = b[i].c;
+    var dir = sig.dir === "BUY" ? 1 : -1;
+    var delta = 0, notes = [];
+    var vr = synthVarRatio(b, 12);
+    var trend = synthTrendScore(ctx);
+
+    if (vr > 1.12){
+      if (trend * dir > 0.12){ delta += 5; notes.push("trend regime confirms direction"); }
+      else { delta -= 5; notes.push("counter-trend in a trending tape"); }
+    } else if (vr < 0.88){
+      var rp = (typeof msRangePos === "function" ? msRangePos(b, 20) : { pos:0.5 }).pos;
+      if ((dir > 0 && rp < 0.3) || (dir < 0 && rp > 0.7)){ delta += 5; notes.push("mean-reversion entry from the band edge"); }
+      else { delta -= 4; notes.push("mean-reverting tape — entry is mid-range"); }
+    } else {
+      notes.push("balanced synthetic regime");
+    }
+
+    var mom = synthMomentum(b, 10);
+    if (mom * dir > 0.05){ delta += 4; notes.push("tick momentum agrees"); }
+    else if (mom * dir < -0.05){ delta -= 4; notes.push("tick momentum is against"); }
+
+    var prof = ctx.profile || {};
+    if (prof.kind === "crash" || prof.kind === "boom"){
+      var bias = prof.kind === "boom" ? "BUY" : "SELL";
+      if (bias === sig.dir){ delta += 4; notes.push(prof.n + " spike bias agrees"); }
+      else { delta -= 7; notes.push("against the " + prof.n + " spike bias"); }
+    }
+    /* the reference-index divergence only makes sense between volatility indices */
+    if (meta.id === "D" && prof.kind && prof.kind !== "vol"){
+      delta -= 6;
+      notes.push("reference divergence is unreliable on " + prof.n);
+    }
+
+    /* the profile band is a daily ATR%, so scale it to the signal timeframe before comparing */
+    var tfScale = ({ M1:1/1440, M5:1/288, M15:1/96, M30:1/48, H1:1/24, H4:1/6, D1:1, W1:5 })[sig.tf] || 1/96;
+    var atrPct = a / Math.max(1e-9, c);
+    var band = (prof.atrPct || 0.02) * Math.sqrt(tfScale);
+    if (atrPct > band * 2.2){ delta -= 5; notes.push("volatility expanded — reduce size"); }
+    else if (atrPct < band * 0.45){ delta -= 3; notes.push("volatility compressed — breakout risk"); }
+    var stopPct = Math.abs(sig.entry - sig.sl) / Math.max(1e-9, c);
+    if (stopPct < band * 0.25){ delta -= 4; notes.push("stop inside normal noise"); }
+
+    /* synthetic scores carry a model discount; the modelled feed is discounted further */
+    var discount = ctx.sim ? 0.86 : 0.90;
+    sc.score = Math.max(0, Math.min(96, Math.round(sc.score * discount + delta)));
+    sc.tier = MS_TIER.find(function(t){ return sc.score >= t.min; }) || MS_TIER[3];
+    sc.synthNotes = notes;
+    sc.synthDelta = delta;
+    sc.regime = vr > 1.12 ? "trending" : vr < 0.88 ? "mean-reverting" : "balanced";
+    sc.varRatio = vr;
+    sc.momentum = mom;
+    return sc;
+  }
+
+  /* ---------------- scan ---------------- */
+  async function scan(force){
+    if (busy) return;
+    busy = true;
+    var myId = ++scanId;
+    setTimeout(function(){ if (busy && myId === scanId) busy = false; }, 180000);
+    var st = document.getElementById("synthStatus"), feed = document.getElementById("synthFeed");
+    var sel = selected();
+    if (!sel.length){ if (st) st.textContent = "Pick at least one synthetic."; busy = false; return; }
+    if (st) st.textContent = "Connecting to Deriv · " + sel.length + " instrument(s) × 7 timeframes…";
+    if (feed) feed.textContent = "connecting…";
+
+    var refSym = sel.indexOf("R_100") >= 0 ? "R_75" : "R_100";
+    var ref = [];
+    try { var rr = await getBars(refSym, "M15"); ref = rr.b; } catch(e){ ref = []; }
+
+    var rows = [], anySim = false;
+    for (var s = 0; s < sel.length; s++){
+      var sym = sel[s];
+      if (st) st.textContent = "Reading " + (SYM[sym] ? SYM[sym].n : sym) + " (" + (s + 1) + "/" + sel.length + ")…";
+      var bundle = null;
+      try { bundle = await buildBundle(sym); } catch(e){ continue; }
+      var ctx = bundle.ctx;
+      ctx.ext = { dxy:ref, ref:ref };
+      if (bundle.sim) anySim = true;
+
+      var setups = [];
+      Object.keys(MS_S).forEach(function(id){
+        var meta = MS_S[id];
+        var sig = null;
+        try { sig = meta.fn(ctx); } catch(e){ sig = null; }
+        if (!sig || !isFinite(sig.entry) || !isFinite(sig.sl) || !isFinite(sig.tp)) return;
+        if (!(sig.entry > 0) || !(sig.sl > 0) || !(sig.tp > 0)) return;
+        if (sig.dir === "BUY" && !(sig.sl < sig.entry && sig.tp > sig.entry)) return;
+        if (sig.dir === "SELL" && !(sig.sl > sig.entry && sig.tp < sig.entry)) return;
+        sig = synthPlan(sig, ctx);
+        var sc = msScore(sig, ctx, meta);
+        if (sc.score <= 0) return;
+        sc = synthAdjust(sig, ctx, meta, sc);
+        if (sc.score <= 0) return;
+        setups.push({
+          id:id, name:SYNTH_NAME[id] || meta.name, inst:sym, sym:sym, style:meta.style, wr:meta.wr,
+          dir:sig.dir, entry:sig.entry, sl:sig.sl, tp:sig.tp, tf:sig.tf,
+          conf:sig.conf, notes:sig.notes, score:sc.score, tier:sc.tier, factors:sc.factors,
+          veto:sc.veto, rr:sc.rr, tp1:sc.tp1, adx:sc.adx, sweepTxt:sc.sweepTxt,
+          ageMin:sc.ageMin, fillMode:"market", synthNotes:sc.synthNotes,
+          regime:sc.regime, varRatio:sc.varRatio, momentum:sc.momentum,
+          duration:durationFor(sig.tf), profile:SYM[sym], sim:bundle.sim
+        });
+      });
+      setups.sort(function(a, b){ return b.score - a.score; });
+
+      var cons = null;
+      try { cons = msConsensus(ctx, sym); } catch(e){ cons = null; }
+      if (cons && cons.plan && cons.bias !== "NEUTRAL"){
+        var ps = synthPlan({ dir:cons.bias, entry:cons.plan.entry, sl:cons.plan.sl, tp:cons.plan.tp, tf:cons.plan.tf }, ctx);
+        cons.plan.entry = ps.entry; cons.plan.sl = ps.sl; cons.plan.tp = ps.tp;
+        cons.plan.rr = Math.abs(ps.tp - ps.entry) / Math.max(1e-9, Math.abs(ps.entry - ps.sl));
+      }
+      /* a Boom/Crash majority must not be traded against the index's structural spike bias */
+      var pk = SYM[sym] ? SYM[sym].kind : "";
+      if (cons && cons.bias !== "NEUTRAL" && ((pk === "boom" && cons.bias === "SELL") || (pk === "crash" && cons.bias === "BUY"))){
+        cons.spikeWarn = "The majority is " + cons.bias + " into " + SYM[sym].n + "'s structural " + (pk === "boom" ? "upward" : "downward") + " spike bias — standing aside.";
+        cons.bias = "NEUTRAL";
+        cons.plan = null;
+      }
+      rows.push({
+        sym:sym, ctx:ctx, setups:setups, cons:cons, sim:bundle.sim, profile:SYM[sym],
+        price: ctx.M5 && ctx.M5.length ? ctx.M5[ctx.M5.length - 1].c : null
+      });
+      await delay(80);
+    }
+
+    lastRows = rows;
+    busy = false;
+    var total = rows.reduce(function(n, r){ return n + r.setups.length; }, 0);
+    if (st) st.textContent = "Scanned " + rows.length + " synthetic(s) · " + total + " setup(s) · " + new Date().toLocaleTimeString();
+    if (feed) feed.textContent = (anySim ? "SIM feed" : "Deriv live") + " · " + rows.length + " scanned";
+    nextScan = Date.now() + 180000;
+    render(rows);
+  }
+
+  /* a scan must never wedge the desk: an unexpected throw clears the busy flag */
+  function scanSafe(force){
+    return scan(force).catch(function(e){
+      busy = false;
+      var st = document.getElementById("synthStatus");
+      if (st) st.textContent = "Scan failed: " + (e && e.message ? e.message : e);
+    });
+  }
+
+  /* ---------------- cards ---------------- */
+  function strip(r){
+    var c = r.cons || {};
+    var bcol = c.bias === "BUY" ? "#4ade80" : c.bias === "SELL" ? "#ff6b76" : "#ffb020";
+    return '<div class="synth-strip">'
+      + '<span><b style="color:#fff">' + esc(r.profile.n) + '</b> <span class="muted">' + esc(r.sym) + (r.sim ? " · SIM" : " · LIVE") + ' · ' + fmt(r.sym, r.price) + '</span></span>'
+      + '<span class="muted">25 strategies: <b style="color:#4ade80">' + (c.bull || 0) + '</b> bull · <b style="color:#ff6b76">' + (c.bear || 0) + '</b> bear · ' + (c.flat || 0) + ' flat · bias <b style="color:' + bcol + '">' + (c.bias || "NEUTRAL") + '</b></span>'
+      + '</div>';
+  }
+
+  function setupCard(s, r){
+    var col = s.dir === "BUY" ? "#22c55e" : "#ef4444";
+    var conf = Math.min(92, Math.max(35, Math.round(s.score)));
+    var notes = (s.synthNotes || []).slice(0, 4);
+    return '<div class="panel ea-glow" style="border-color:rgba(var(--accRGB),.5);background:linear-gradient(180deg,rgba(18,10,14,.96),rgba(8,8,12,.99));padding:12px;margin-top:0">'
+      + '<div class="ea-today-tag">⚡ SYNTHETIC LOOMING · SIGNAL LIVE</div>'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">'
+      +   '<div style="font-size:11.5px;color:#c9ccd4">' + timeNow() + ' · 🧬 ' + esc(r.profile.n) + ' · <b style="color:#fff">' + esc(s.name) + '</b></div>'
+      +   '<div style="display:flex;gap:4px;align-items:center">'
+      +     '<span style="background:rgba(var(--accRGB),.18);border:1px solid var(--accMid);color:var(--accTint);border-radius:8px;padding:1px 7px;font-size:10px;font-weight:800">SYNTH</span>'
+      +     (r.sim ? '<span style="background:rgba(255,176,32,.18);border:1px solid rgba(255,176,32,.5);color:#ffb020;border-radius:8px;padding:1px 7px;font-size:10px;font-weight:800">SIM</span>' : '')
+      +   '</div>'
+      + '</div>'
+      + '<div class="muted" style="font-size:11px;margin-top:3px">Strategy ' + s.id + ' · ' + esc(s.style) + ' · ' + s.tf + ' · score ' + s.score + ' ' + (s.tier ? s.tier.label : "") + ' · ' + esc(s.regime || "balanced") + '</div>'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:9px;border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:9px 10px;background:rgba(255,255,255,.025)">'
+      +   '<div><div class="muted" style="font-size:10px">SIGNAL - ' + esc(r.sym) + ' · ' + s.tf + '</div>'
+      +   '<div style="font-size:13px;font-weight:800;color:#fff;margin-top:2px"><span style="color:var(--acc)">●</span> Direction: <span class="' + (s.dir === "BUY" ? "ok" : "no") + '" style="font-size:18px">' + s.dir + '</span></div>'
+      +   '<div class="muted" style="font-size:10.5px">' + esc(notes[0] || s.notes || "25-strategy synthetic read") + (notes[1] ? ' · ' + esc(notes[1]) : "") + '</div></div>'
+      +   '<div style="text-align:right"><div style="font-size:22px;font-weight:900;color:' + col + '">' + conf + '%</div>'
+      +   '<div class="muted" style="font-size:9px">band ' + Math.max(25, conf - 3) + '–' + Math.min(95, conf + 3) + '%</div></div>'
+      + '</div>'
+      + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;text-align:center">'
+      +   '<div class="muted">ENTRY<b style="display:block;color:#fff;font-size:14px">' + fmt(r.sym, s.entry) + '</b></div>'
+      +   '<div class="muted">TP<b style="display:block;color:#4ade80;font-size:14px">' + fmt(r.sym, s.tp) + '</b></div>'
+      +   '<div class="muted">SL<b style="display:block;color:#ff6b76;font-size:14px">' + fmt(r.sym, s.sl) + '</b></div>'
+      + '</div>'
+      + '<div class="muted" style="font-size:10.5px;margin-top:6px;display:flex;gap:12px;flex-wrap:wrap">'
+      +   '<span>TP1 <b style="color:#4ade80">' + fmt(r.sym, s.tp1) + '</b></span>'
+      +   '<span>R:R <b style="color:#fff">1:' + Number(s.rr || 0).toFixed(1) + '</b></span>'
+      +   '<span>Duration <b style="color:#fff">' + s.duration + '</b></span>'
+      +   '<span>Regime <b style="color:#fff">' + esc(s.regime || "—") + '</b></span>'
+      + '</div>'
+      + '<div class="chips">' + (s.conf || []).map(function(c){ return '<span class="chip">' + esc(c) + '</span>'; }).join("") + notes.slice(2).map(function(n){ return '<span class="chip">' + esc(n) + '</span>'; }).join("") + '</div>'
+      + '<div class="muted" style="font-size:10.5px;margin-top:8px">⚠️ ' + (r.sim ? 'SIM feed — modelled candles, not live Deriv data. ' : '') + 'Synthetic index — 24/7 algorithmic feed. Entry / TP / SL are ATR-based from the candles shown. Validate on your own chart and size risk yourself.</div>'
+      + '</div>';
+  }
+
+  function consensusCard(r){
+    var c = r.cons, plan = c.plan;
+    var col = c.bias === "BUY" ? "#22c55e" : "#ef4444";
+    var conf = Math.max(35, Math.min(80, Math.round(c.conviction || 50)));
+    return '<div class="panel ea-glow" style="border-color:rgba(var(--accRGB),.5);background:linear-gradient(180deg,rgba(18,10,14,.96),rgba(8,8,12,.99));padding:12px;margin-top:0">'
+      + '<div class="ea-today-tag">⚡ SYNTHETIC LOOMING · 25-STRATEGY CONSENSUS</div>'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">'
+      +   '<div style="font-size:11.5px;color:#c9ccd4">' + timeNow() + ' · 🧬 ' + esc(r.profile.n) + ' · <b style="color:#fff">Majority read</b></div>'
+      +   '<div style="display:flex;gap:4px;align-items:center">'
+      +     '<span style="background:rgba(var(--accRGB),.18);border:1px solid var(--accMid);color:var(--accTint);border-radius:8px;padding:1px 7px;font-size:10px;font-weight:800">25 / 25</span>'
+      +     (r.sim ? '<span style="background:rgba(255,176,32,.18);border:1px solid rgba(255,176,32,.5);color:#ffb020;border-radius:8px;padding:1px 7px;font-size:10px;font-weight:800">SIM</span>' : '')
+      +   '</div>'
+      + '</div>'
+      + '<div class="muted" style="font-size:11px;margin-top:3px">No single strategy printed a full setup — the majority sets the direction.</div>'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:9px;border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:9px 10px;background:rgba(255,255,255,.025)">'
+      +   '<div><div class="muted" style="font-size:10px">SIGNAL - ' + esc(r.sym) + ' · ' + plan.tf + '</div>'
+      +   '<div style="font-size:13px;font-weight:800;color:#fff;margin-top:2px"><span style="color:var(--acc)">●</span> Direction: <span class="' + (c.bias === "BUY" ? "ok" : "no") + '" style="font-size:18px">' + c.bias + '</span></div>'
+      +   '<div class="muted" style="font-size:10.5px">' + c.bull + ' bull · ' + c.bear + ' bear · ' + c.flat + ' flat · conviction ' + c.conviction + '%</div></div>'
+      +   '<div style="text-align:right"><div style="font-size:22px;font-weight:900;color:' + col + '">' + conf + '%</div>'
+      +   '<div class="muted" style="font-size:9px">band ' + Math.max(25, conf - 3) + '–' + Math.min(85, conf + 3) + '%</div></div>'
+      + '</div>'
+      + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;text-align:center">'
+      +   '<div class="muted">ENTRY<b style="display:block;color:#fff;font-size:14px">' + fmt(r.sym, plan.entry) + '</b></div>'
+      +   '<div class="muted">TP<b style="display:block;color:#4ade80;font-size:14px">' + fmt(r.sym, plan.tp) + '</b></div>'
+      +   '<div class="muted">SL<b style="display:block;color:#ff6b76;font-size:14px">' + fmt(r.sym, plan.sl) + '</b></div>'
+      + '</div>'
+      + '<div class="muted" style="font-size:10.5px;margin-top:6px;display:flex;gap:12px;flex-wrap:wrap">'
+      +   '<span>R:R <b style="color:#fff">1:' + Number(plan.rr || 2).toFixed(1) + '</b></span>'
+      +   '<span>Duration <b style="color:#fff">' + durationFor(plan.tf) + '</b></span>'
+      +   '<span>Bias <b style="color:' + (c.bias === "BUY" ? "#4ade80" : "#ff6b76") + '">' + c.bias + '</b></span>'
+      + '</div>'
+      + '<div class="muted" style="font-size:10.5px;margin-top:8px">⚠️ ' + (r.sim ? 'SIM feed — modelled candles. ' : '') + 'Consensus plan, not an individual setup. Confirm structure on your own chart before risking capital.</div>'
+      + '</div>';
+  }
+
+  function noTradeCard(r){
+    var c = r.cons || {};
+    var why = c.spikeWarn || ("The 25 strategies are split (" + (c.bull || 0) + " bull / " + (c.bear || 0) + " bear / " + (c.flat || 0) + " flat) and no setup cleared the score filter. Waiting is the edge.");
+    return '<div class="panel" style="border-color:rgba(255,255,255,.1);background:linear-gradient(180deg,rgba(18,10,14,.9),rgba(8,8,12,.98));padding:12px;margin-top:0">'
+      + '<div class="ea-today-tag" style="background:linear-gradient(90deg,#4b5563,#1f2937);box-shadow:none">⏸ SYNTHETIC LOOMING · NO TRADE</div>'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">'
+      +   '<div style="font-size:11.5px;color:#c9ccd4">' + timeNow() + ' · 🧬 ' + esc(r.profile.n) + '</div>'
+      +   '<span class="muted" style="font-size:10px">' + (r.sim ? "SIM" : "LIVE") + '</span>'
+      + '</div>'
+      + '<div class="muted" style="font-size:11px;margin-top:6px">' + esc(why) + '</div>'
+      + '</div>';
+  }
+
+  function votesPanel(rows){
+    var html = rows.map(function(r){
+      var c = r.cons;
+      if (!c || !c.votes || !c.votes.length) return "";
+      var votes = c.votes.slice().sort(function(a, b){ return b.v - a.v; }).map(function(v){
+        var cls = v.v > 0 ? "buy" : v.v < 0 ? "sell" : "flat";
+        return '<div class="vote ' + cls + '" title="' + esc(v.id + " " + v.name + " · " + v.tf + " · " + v.why) + '"><b>' + v.id + '</b><span>' + (v.v > 0 ? "bull" : v.v < 0 ? "bear" : "flat") + '</span></div>';
+      }).join("");
+      return '<details class="msref" style="margin-top:8px"><summary>' + esc(r.profile.n) + ' — ' + c.bull + ' bull / ' + c.bear + ' bear / ' + c.flat + ' flat · ' + (c.bias || "NEUTRAL") + '</summary><div class="votes">' + votes + '</div></details>';
+    }).join("");
+    return '<div class="panel"><div class="eyebrow">Vote matrix</div><b style="font-size:13px">25 strategies · every synthetic</b>' + html + '</div>';
+  }
+
+  function render(rows){
+    var out = document.getElementById("synthOut"), votes = document.getElementById("synthVotes");
+    if (!out) return;
+    if (!rows || !rows.length){
+      out.innerHTML = '<div class="panel muted">No synthetic data returned. Check the feed or retry.</div>';
+      if (votes) votes.innerHTML = "";
+      return;
+    }
+    var minEl = document.getElementById("synthMin");
+    var min = minEl ? (+minEl.value || 0) : 55;
+    var cards = [], strips = [];
+    rows.forEach(function(r){
+      strips.push(strip(r));
+      var list = r.setups.filter(function(s){ return s.score >= min; });
+      if (list.length){
+        list.slice(0, 4).forEach(function(s){ cards.push(setupCard(s, r)); });
+      } else if (r.cons && r.cons.bias !== "NEUTRAL" && r.cons.plan){
+        cards.push(consensusCard(r));
+      } else {
+        cards.push(noTradeCard(r));
+      }
+    });
+    out.innerHTML = '<div class="panel" style="margin-bottom:10px">' + strips.join("") + '</div>'
+      + '<div class="msgrid">' + cards.join("") + '</div>';
+    if (votes) votes.innerHTML = votesPanel(rows);
+  }
+
+  /* ---------------- controls ---------------- */
+  function buildPick(){
+    var box = document.getElementById("synthPick");
+    if (!box || box.querySelector("input")) return;
+    box.innerHTML = SYMS.map(function(s){
+      var on = DEFAULT.indexOf(s.k) >= 0;
+      return '<label class="chip"><input type="checkbox" value="' + s.k + '"' + (on ? " checked" : "") + '> ' + esc(s.n) + '</label>';
+    }).join("");
+  }
+  function selected(){
+    var box = document.getElementById("synthPick");
+    if (!box) return DEFAULT.slice();
+    if (!box.querySelector("input")) return DEFAULT.slice();
+    return Array.prototype.slice.call(box.querySelectorAll("input:checked")).map(function(x){ return x.value; });
+  }
+  function pick(mode){
+    var box = document.getElementById("synthPick");
+    if (!box) return;
+    Array.prototype.slice.call(box.querySelectorAll("input")).forEach(function(x){
+      x.checked = mode === "all" ? true : mode === "none" ? false : DEFAULT.indexOf(x.value) >= 0;
+    });
+  }
+  function help(){
+    var box = document.getElementById("synthHelp");
+    if (!box) return;
+    box.innerHTML = [
+      "<b>Session rules neutralised:</b> synthetic indices trade 24/7, so the London/NY gates become rolling 6-hour blocks and the session factor is held at neutral.",
+      "<b>Adaptive round numbers:</b> the 50/100/500/1000-point magnets are replaced by a step scaled to the index price and its ATR.",
+      "<b>Reference index:</b> strategy D's DXY divergence reads a reference synthetic (R_100, or R_75 when R_100 is the target) instead of the dollar index; it is penalised on Boom/Crash/Step where that correlation does not hold.",
+      "<b>Regime filter:</b> a variance ratio separates trending from mean-reverting tape; mean-reversion entries at a band edge are boosted, mid-range chases are cut.",
+      "<b>Tick momentum:</b> the last 10 bars versus ATR confirm or veto the direction.",
+      "<b>Spike guard:</b> Boom and Crash cards are scored with the index's structural spike bias, and counter-spike entries are penalised.",
+      "<b>Volatility + stop-noise guard:</b> the daily ATR band is scaled to the signal timeframe, so expanded/compressed bars and stops inside normal noise reduce the score.",
+      "<b>Plan normaliser:</b> every entry, stop and target is pulled back inside 0.55–2.6 ATR, with a minimum 1:1.25 reward and a realistic duration.",
+      "<b>Score discount:</b> synthetic scores carry a 10% model discount (14% on the SIM feed) before regime adjustments, so a 96 is a top-tier confluence rather than a raw indicator total.",
+      "<b>Consensus fallback:</b> when no single strategy fires, the 25-strategy majority still prints a direction with entry / SL / TP, clearly labelled as a consensus plan; a Boom/Crash majority against the spike bias is stood down."
+    ].join("<br>");
+  }
+  function startTicker(){
+    if (ticker) return;
+    ticker = setInterval(function(){
+      var el = document.getElementById("synthCount");
+      if (!el) return;
+      if (!auto){ el.textContent = "manual"; return; }
+      var ms = nextScan - Date.now();
+      if (ms <= 0){ el.textContent = "scanning…"; return; }
+      var m = Math.floor(ms / 60000), s = Math.floor((ms % 60000) / 1000);
+      el.textContent = String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+    }, 1000);
+    setInterval(function(){ if (auto && !busy && Date.now() >= nextScan) scanSafe(false); }, 5000);
+  }
+
+  window.fmSynthOnTab = function(){
+    buildPick();
+    help();
+    startTicker();
+    var minEl = document.getElementById("synthMin");
+    if (minEl && !minEl.dataset.wired){
+      minEl.dataset.wired = "1";
+      minEl.addEventListener("input", function(){ if (lastRows.length) render(lastRows); });
+    }
+    if (!lastRows.length) setTimeout(function(){ scanSafe(true); }, 250);
+    else render(lastRows);
+  };
+  window.fmSynthScan = function(force){ return scanSafe(force); };
+  window.fmSynthPick = pick;
+  window.fmSynthToggleAuto = function(){
+    auto = !auto;
+    var el = document.getElementById("synthAutoState");
+    if (el) el.textContent = auto ? "on" : "off";
+    if (auto){ if (nextScan <= Date.now()) scanSafe(true); }
+    else { var c = document.getElementById("synthCount"); if (c) c.textContent = "manual"; }
   };
 })();
 </script>
